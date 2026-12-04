@@ -1,0 +1,24 @@
+# Data runtime, dibuat ulang otomatis oleh program saat pertama dijalankan
+data/*.json
+data/*.tmp
+data/*.rusak
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Editor & OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Hasil rekaman/uji lokal
+*.log
