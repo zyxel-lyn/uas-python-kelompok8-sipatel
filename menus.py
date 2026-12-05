@@ -388,8 +388,8 @@ def tambah_akun_staf(repo: Repository) -> None:
         ui.gagal(str(pesan))
         return
 
-    repo.tambah_user(User(username, hash_password(password), nama, role))
-    ui.sukses(f"Akun '{username}' ({role}) berhasil dibuat.")
+    akun = layanan.buat_akun(repo, username, nama, role, password)
+    ui.sukses(f"Akun '{akun.username}' ({akun.nama_role()}) berhasil dibuat.")
 
 
 def lihat_akun_staf(repo: Repository) -> None:

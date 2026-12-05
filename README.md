@@ -37,8 +37,14 @@ contoh (8 kamar dan 2 akun staf). Kedua antarmuka membaca folder yang sama.
 | resepsionis | resep123 | Resepsionis |
 
 Password disimpan sebagai hash SHA-256 pada `data/users.json`, bukan teks biasa.
-Untuk mengganti akun, masuk sebagai Admin lalu buka menu `11. Kelola akun staf`
-di terminal, atau hapus isi folder `data/` agar program membuat ulang data contoh.
+Kedua akun di atas adalah akun awal hotel. Ganti kata sandinya sebelum dipakai
+sungguhan:
+
+- Lewat web: masuk, lalu klik `Ganti kata sandi` di sidebar.
+- Lewat terminal: masuk sebagai Admin, lalu menu `11. Kelola akun staf`.
+
+Menambah staf baru bisa dari kedua antarmuka. Di web: menu `Akun Staf`, isi
+formulir di samping. Di terminal: menu `11`, lalu pilih tambah akun.
 
 
 ## Fitur
@@ -80,8 +86,9 @@ Hal yang sengaja berbeda antara kedua antarmuka:
 | Hal | Terminal | Web |
 |---|---|---|
 | Login | 3 kali gagal menutup sesi | Sesi cookie, ditutup saat server berhenti |
-| Tambah akun staf | Tersedia (menu 11) | Tidak tersedia, hanya melihat jumlah akun |
-| Akses | Satu pengguna di satu komputer | Butuh server dijalankan lokal, sesi per peramban |
+| Tambah akun staf | Tersedia (menu 11) | Tersedia (Akun Staf, khusus Admin) |
+| Akses | Wajib login, 3 kali gagal menutup sesi | Wajib login, sesi cookie HttpOnly, data ditolak tanpa sesi |
+| Ganti sandi sendiri | Menu 11 oleh Admin | Tombol Ganti kata sandi di sidebar |
 
 ## Aturan Bisnis yang Diterapkan
 

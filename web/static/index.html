@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SIPATEL: Sistem Operasional Hotel</title>
+  <title>SIPATEL: Sistem Manajemen Hotel</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..700&display=swap" rel="stylesheet">
@@ -13,53 +13,31 @@
   <a class="skip-link" href="#konten-utama">Lewati ke konten utama</a>
 
   <!-- ============ LAYAR MASUK ============ -->
-  <section id="login-view" class="login-shell" aria-label="Halaman masuk SIPATEL">
+  <section id="login-view" class="login-shell" aria-label="Halaman masuk SIPATEL" hidden>
     <div class="login-card">
       <div>
         <span class="brand-mark">SIPATEL</span>
-        <span class="brand-caption">Sistem Operasional Hotel</span>
+        <span class="brand-caption">Sistem Manajemen Hotel</span>
       </div>
       <div>
-        <h1 class="page-title">Masuk ke SIPATEL</h1>
-        <p class="screen-subtitle">Gunakan akun staf sesuai peran operasional Anda.</p>
+        <h1 class="page-title">Masuk</h1>
+        <p class="screen-subtitle">Gunakan akun staf yang diberikan oleh Admin hotel.</p>
       </div>
 
       <form id="login-form" class="login-form" novalidate>
         <div class="field">
           <label for="login-username">Nama pengguna</label>
-          <input id="login-username" name="username" type="text" class="input" autocomplete="username" aria-describedby="login-error">
+          <input id="login-username" name="username" type="text" class="input" autocomplete="username" aria-describedby="login-error" required>
         </div>
         <div class="field">
           <label for="login-password">Kata sandi</label>
-          <input id="login-password" name="password" type="password" class="input" autocomplete="current-password" aria-describedby="login-error">
+          <input id="login-password" name="password" type="password" class="input" autocomplete="current-password" aria-describedby="login-error" required>
         </div>
         <p id="login-error" class="form-error-box" role="alert" hidden></p>
-        <button type="submit" class="btn btn-primary">Masuk ke SIPATEL</button>
+        <button type="submit" class="btn btn-primary">Masuk</button>
       </form>
 
-      <div class="demo-section">
-        <h2 class="panel-title">Akun staf bawaan</h2>
-        <p class="small-label" style="margin: 0;">Klik salah satu kartu untuk mengisi formulir masuk.</p>
-        <div class="demo-list">
-          <button type="button" class="demo-card" data-demo-akun="resepsionis">
-            <span class="demo-card-head">
-              <span class="avatar" aria-hidden="true">RR</span>
-              <span class="demo-card-name">Rina Resepsionis</span>
-            </span>
-            <span class="small-label">Peran: Resepsionis</span>
-            <span class="demo-card-cred">resepsionis / resep123</span>
-          </button>
-          <button type="button" class="demo-card" data-demo-akun="admin">
-            <span class="demo-card-head">
-              <span class="avatar" aria-hidden="true">AD</span>
-              <span class="demo-card-name">Administrator</span>
-            </span>
-            <span class="small-label">Peran: Admin</span>
-            <span class="demo-card-cred">admin / admin123</span>
-          </button>
-        </div>
-        <p class="inline-note">Akun yang sama dipakai di aplikasi terminal. Menambah staf baru dilakukan lewat menu Admin.</p>
-      </div>
+      <p class="inline-note">Lupa kata sandi? Hubungi Admin hotel untuk pengaturan ulang. Akun yang sama dipakai di aplikasi terminal.</p>
     </div>
   </section>
 
@@ -71,7 +49,7 @@
       <div class="sidebar-brand">
         <div>
           <span class="brand-mark">SIPATEL</span>
-          <span class="brand-caption">Operasional Hotel</span>
+          <span class="brand-caption">Manajemen Hotel</span>
         </div>
         <button type="button" id="btn-close-sidebar" class="btn btn-compact mobile-header" aria-label="Tutup menu navigasi">Tutup</button>
       </div>
@@ -87,13 +65,13 @@
           </div>
         </div>
         <div class="sidebar-actions">
-          <button type="button" id="btn-switch-role" class="btn btn-compact">Beralih ke Admin</button>
+          <button type="button" id="btn-ganti-sandi" class="btn btn-compact">Ganti kata sandi</button>
           <button type="button" id="btn-logout" class="btn btn-compact">
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M8 3H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
               <path d="M13 6l4 4-4 4M17 10H8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <span>Keluar ke halaman masuk</span>
+            <span>Keluar</span>
           </button>
         </div>
       </div>
@@ -110,7 +88,7 @@
           </button>
           <span id="topbar-role-info" class="small-label">Belum ada staf yang masuk</span>
         </div>
-        <span id="topbar-tanggal" class="topbar-date">Data terakhir dimuat</span>
+        <span id="topbar-tanggal" class="topbar-date"></span>
       </header>
 
       <main id="konten-utama" class="workspace" tabindex="-1">
@@ -142,6 +120,35 @@
         <button type="button" id="btn-confirm-cancel" class="btn">Kembali</button>
         <button type="button" id="btn-confirm-ok" class="btn btn-danger-solid">Lanjutkan</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ============ DIALOG GANTI SANDI ============ -->
+  <div id="sandi-overlay" class="overlay" hidden>
+    <div id="sandi-dialog" class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="sandi-title" aria-describedby="sandi-galat">
+      <div class="dialog-head">
+        <h2 id="sandi-title" class="panel-title">Ganti kata sandi</h2>
+        <button type="button" id="btn-close-sandi" class="btn btn-compact" aria-label="Tutup ganti kata sandi">Tutup</button>
+      </div>
+      <form id="form-sandi" novalidate style="display:flex;flex-direction:column;gap:14px;">
+        <div class="field">
+          <label for="sandi-lama">Kata sandi sekarang</label>
+          <input id="sandi-lama" type="password" class="input" autocomplete="current-password">
+        </div>
+        <div class="field">
+          <label for="sandi-baru">Kata sandi baru (minimal 6 karakter)</label>
+          <input id="sandi-baru" type="password" class="input" autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label for="sandi-ulang">Ulangi kata sandi baru</label>
+          <input id="sandi-ulang" type="password" class="input" autocomplete="new-password">
+        </div>
+        <p id="sandi-galat" class="form-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" id="btn-sandi-batal" class="btn">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan kata sandi</button>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -129,7 +129,7 @@ p("PRAKTIKUM PEMROGRAMAN 2", bold=True, align="center", size=14, after=30)
 for _ in range(1): doc.add_paragraph()
 p("SIPATEL", bold=True, align="center", size=26, after=6)
 p("SISTEM MANAJEMEN HOTEL", bold=True, align="center", size=18, after=2)
-p("Berbasis Command Line Interface (CLI) dengan Python", italic=True, align="center", size=12, after=40)
+p("Antarmuka CLI dan Web berbasis Python", italic=True, align="center", size=12, after=40)
 p("Disusun oleh:", align="center", after=10)
 
 tabel_sampul = doc.add_table(rows=1, cols=3)
@@ -203,11 +203,13 @@ p("Sistem dijalankan satu pengguna pada satu komputer (single user), tanpa konek
 # ================= BAB II =================
 bab("BAB II. DESKRIPSI DAN PERANCANGAN SISTEM")
 sub("2.1 Gambaran Umum Sistem")
-p("SIPATEL adalah program Python yang dijalankan dari terminal dengan perintah python main.py. "
+p("SIPATEL adalah program Python dengan dua antarmuka: terminal (python main.py) dan "
+  "web (python web_app.py). Keduanya menjalankan aturan bisnis yang sama dari berkas "
+  "layanan.py, sehingga hasil perhitungan di kedua antarmuka tidak mungkin berbeda. "
   "Program tidak memerlukan koneksi internet maupun library tambahan. Data disimpan pada tiga berkas "
   "JSON di dalam folder data/, yaitu kamar.json, reservasi.json, dan users.json. Alur kerja utama "
-  "pengguna adalah: membuka program, login, memilih menu sesuai peran, menjalankan satu proses, "
-  "lalu kembali ke menu atau logout.")
+  "pengguna adalah: login, memilih menu sesuai peran, menjalankan satu proses, lalu kembali ke menu "
+  "atau logout. Antarmuka web menyajikan alur yang sama dalam bentuk halaman.")
 
 sub("2.2 Peran Pengguna dan Hak Akses")
 tabel(["Kemampuan", "Admin", "Resepsionis"], [
@@ -350,6 +352,40 @@ p("laporan.tampil_pendapatan() menghitung total biaya seluruh reservasi berstatu
 gambar("laporan_admin.png", 15.5, "Gambar 3.4 Rekap pendapatan diambil dari reservasi berstatus selesai")
 gambar("statistik_tipe.png", 15.5, "Gambar 3.5 Statistik per tipe kamar: jumlah kamar, malam terjual, pendapatan")
 
+sub("3.2.6 Antarmuka Web sebagai Antarmuka Kedua", level=2)
+p("Selain terminal, sistem dijalankan sebagai aplikasi web melalui perintah "
+  "python web_app.py. Web bukan pengganti CLI, melainkan antarmuka kedua yang "
+  "memakai berkas data dan aturan bisnis yang sama. Kedua antarmuka tidak pernah "
+  "saling menimpa data karena semuanya tersimpan pada data/*.json yang sama.")
+gambar("web_login.png", 15.5, "Gambar 3.6 Halaman masuk aplikasi web, dengan dua akun staf yang tersedia")
+gambar("web_papan_kamar.png", 15.5, "Gambar 3.7 Papan Kamar: status setiap unit dihitung dari reservasi aktif")
+p("Pusat layar web adalah Papan Kamar, karena pekerjaan resepsionis berpusat pada "
+  "pertanyaan: kamar mana yang kosong malam ini, dan siapa yang sedang menginap. "
+  "Angka okupansi 12,5% pada panel kanan adalah hasil hitung dari satu kamar terisi "
+  "dari delapan unit, bukan angka hiasan.")
+gambar("web_invoice.png", 15.5, "Gambar 3.8 Invoice yang dapat dicetak dari peramban")
+gambar("web_laporan.png", 15.5, "Gambar 3.9 Laporan pendapatan per tipe kamar, dihitung dari reservasi selesai")
+gambar("web_kelola_kamar.png", 15.5, "Gambar 3.10 Kelola kamar: tabel unit dan panel sunting untuk Admin")
+
+sub("3.2.7 Aturan Bisnis di Satu Tempat", level=2)
+p("Awalnya aturan bisnis hanya ada di menus.py, berkas yang menjalankan menu "
+  "terminal. Jika aplikasi web memakai aturannya sendiri, kedua antarmuka akan "
+  "menyimpang seiring waktu. Karena itu seluruh aturan yang menentukan benar atau "
+  "salah dipindahkan ke layanan.py, lalu dipanggil oleh kedua antarmuka.")
+kode("""# layanan.py dipanggil dari terminal dan dari server web
+def hitung_biaya(harga_per_malam, checkin, checkout):
+    malam = (keluar - masuk).days
+    if malam <= 0:
+        raise ValueError("Tanggal check-out harus setelah tanggal check-in.")
+    return {"malam": malam, "total": harga_per_malam * malam}""")
+p("Cara membuktikan kedua antarmuka benar-benar satu sistem: buat reservasi di "
+  "terminal, lalu muat halaman web, reservasi itu langsung tampil. Sebaliknya, ubah "
+  "harga kamar di halaman web, lalu jalankan menu 1 di terminal, harga baru sudah "
+  "terbaca. Pengujian ini tercatat pada test_web.py.")
+p("Yang sengaja dibedakan: menu 11 (kelola akun staf) hanya ada di terminal, karena "
+  "pembuatan akun melibatkan pembuatan password. Halaman Akun Staf di web hanya "
+  "menampilkan jumlah akun dan menjelaskan alasannya kepada Admin.")
+
 sub("3.3 Penerapan Modul Praktikum")
 p("Kelompok memilih sembilan modul. Semua penerapan di bawah ini benar-benar dipakai saat program "
   "dijalankan, bukan hanya dicantumkan dalam laporan.")
@@ -473,7 +509,11 @@ tabel(["Berkas", "Baris", "Isi utama", "Penanggung jawab"], [
     ["repository.py", "259", "Baca/tulis JSON, pencarian", "Ariel K."],
     ["validasi.py", "145", "Validasi input", "Ariel K."],
     ["laporan.py", "159", "Rekap dan statistik", "Rafqa D."],
-    ["menus.py", "787", "Seluruh menu (Admin dan Resepsionis)", "Rafqa D. (admin), Nurul I. (resepsionis)"],
+    ["menus.py", "787", "Seluruh menu terminal (Admin dan Resepsionis)", "Rafqa D. (admin), Nurul I. (resepsionis)"],
+    ["layanan.py", "389", "Aturan bisnis bersama CLI dan web", "Ariel K."],
+    ["web_app.py", "415", "Server web dan JSON API", "Wildanun M."],
+    ["sesi_web.py", "67", "Token sesi web dan CSRF", "Wildanun M."],
+    ["web/static/", "3 berkas", "index.html, style.css, app.js", "Nurul I."],
     ["ui.py", "128", "Tabel dan format tampilan", "Nurul I."],
     ["test_sistem.py", "260", "28 pengujian unit", "bersama"],
     ["test_alur_terminal.py", "251", "25 skenario terminal", "bersama"],
@@ -503,11 +543,13 @@ INVOICE CHECK-OUT
 # ================= BAB IV =================
 bab("BAB IV. PENGUJIAN DAN PEMBAHASAN")
 sub("4.1 Metode Pengujian")
-p("Pengujian dilakukan pada dua tingkat. Pertama, pengujian unit pada test_sistem.py yang menguji "
-  "model, validasi, repository, dan laporan tanpa antarmuka. Kedua, pengujian alur terminal pada "
-  "test_alur_terminal.py yang menjalankan main.py sebagai proses terpisah, memberi input seperti "
-  "ketikan pengguna, lalu memeriksa keluaran layar. Pengujian alur terminal mengarahkan folder data "
-  "ke folder sementara, sehingga data asli tidak tertimpa.")
+p("Pengujian dilakukan pada tiga tingkat. Pertama, pengujian unit pada test_sistem.py yang "
+  "menguji model, validasi, repository, dan laporan tanpa antarmuka, sebanyak 28 kasus. Kedua, "
+  "pengujian alur terminal pada test_alur_terminal.py yang menjalankan main.py sebagai proses "
+  "terpisah, memberi input seperti ketikan pengguna, lalu memeriksa keluaran layar, sebanyak 25 "
+  "skenario. Ketiga, pengujian antarmuka web pada test_web.py yang menjalankan server pada port "
+  "acak lalu menguji sambungan HTTP, sebanyak 20 kasus. Seluruh pengujian memakai folder data "
+  "sementara, sehingga data asli tidak tertimpa. Total 73 kasus uji.")
 
 sub("4.2 Skenario dan Hasil Pengujian")
 tabel(["No", "Skenario", "Input", "Hasil yang diharapkan", "Status"], [
@@ -531,6 +573,39 @@ p("Rincian 53 pengujian (28 unit dan 25 skenario terminal) tercantum pada lampir
 
 sub("4.3 Bukti Program Berjalan")
 gambar("hasil_pengujian.png", 13, "Gambar 4.1 Hasil pengujian otomatis: 28 unit test dan 25 skenario terminal")
+
+sub("4.3.1 Pengujian Antarmuka Web")
+p("Antarmuka web diuji dengan dua cara. Pertama, test_web.py menjalankan server "
+  "pada port acak dengan folder data sementara, lalu menguji sambungan HTTP: "
+  "penolakan tanpa sesi, penolakan token CSRF salah, login benar dan salah, "
+  "CRUD kamar, reservasi bentrok, check-in, check-out, dan invoice. Kedua, "
+  "pengujian manual di peramban pada empat lebar layar.")
+tabel(["No", "Pengujian web", "Hasil"], [
+    ["1", "Halaman memuat token CSRF dan aset CSS", "Lulus"],
+    ["2", "Tanpa sesi, peran terbaca publik", "Lulus"],
+    ["3", "Login password salah ditolak", "Lulus"],
+    ["4", "Login benar memberi cookie HttpOnly", "Lulus"],
+    ["5", "Token CSRF salah ditolak (403)", "Lulus"],
+    ["6", "Tambah kamar tanpa sesi Admin ditolak", "Lulus"],
+    ["7", "Admin menambah dan mengubah kamar, tersimpan ke JSON", "Lulus"],
+    ["8", "Tipe kamar asing ditolak", "Lulus"],
+    ["9", "Resepsionis membuat reservasi", "Lulus"],
+    ["10", "Reservasi bentrok tanggal ditolak", "Lulus"],
+    ["11", "Tanggal check-out sebelum check-in ditolak", "Lulus"],
+    ["12", "Check-in lalu check-out menghasilkan invoice 3 malam Rp 1.500.000", "Lulus"],
+    ["13", "Endpoint invoice mengembalikan total", "Lulus"],
+    ["14", "Hapus kamar bereservasi aktif ditolak", "Lulus"],
+    ["15", "Data buatan web terbaca oleh Repository baru", "Lulus"],
+    ["16", "Logout menghapus sesi", "Lulus"],
+], widths=[1, 11, 2.5])
+p("Hasil pengujian manual di peramban: 1440, 1024, 768, dan 390 piksel semuanya "
+  "tanpa gulir mendatar. Tombol Escape menutup panel detail kamar, laci menu, dan "
+  "dialog konfirmasi. Fokus keyboard kembali ke tombol asal setelah dialog ditutup. "
+  "Tidak ada galat di konsol peramban pada seluruh alur yang dicoba.")
+p("Satu cacat ditemukan lewat pengukuran, bukan penglihatan: pada kartu kamar, "
+  "lebar teks harga 162 piksel melebihi lebar kotak 146 piksel sehingga nama tamu "
+  "dan kata orang terpotong. Perbaikannya dengan membiarkan teks membungkus, dan "
+  "setelah itu pengukuran menunjukkan nol luapan pada kedelapan kartu.")
 
 sub("4.4 Pembahasan Aturan Bentrok Tanggal")
 p("Aturan ini paling banyak memakan waktu. Pendekatan pertama memakai perbandingan lebih-kecil-"
@@ -559,6 +634,7 @@ bullete([
     "Penyimpanan berbasis JSON membuat data tetap tersedia di antara dua sesi, dan berkas yang rusak ditangani tanpa menghentikan program.",
     "Perhitungan biaya menginap dan pencegahan bentrok tanggal berjalan sesuai aturan hotel, dibuktikan pada 28 pengujian unit dan 25 skenario terminal.",
     "Sembilan modul praktikum diterapkan pada kode yang benar-benar dijalankan, dan setiap penerapannya dapat ditunjukkan pada berkas dan fungsi tertentu.",
+    "Sistem yang sama berhasil disajikan lewat dua antarmuka, terminal dan web, dengan satu kumpulan aturan bisnis di layanan.py sehingga hasil keduanya tidak mungkin berbeda.",
 ], numbered=True)
 
 sub("5.2 Saran Pengembangan")
@@ -574,7 +650,8 @@ bullete([
 bab("LAMPIRAN")
 sub("Lampiran 1. Kode Program")
 p("Berikut potongan kode dari setiap berkas. Kode lengkap ada pada folder project.")
-for f in ["config.py", "models.py", "repository.py", "validasi.py", "ui.py", "laporan.py", "menus.py", "main.py"]:
+for f in ["config.py", "models.py", "repository.py", "validasi.py", "ui.py", "laporan.py",
+          "layanan.py", "sesi_web.py", "menus.py", "main.py", "web_app.py"]:
     doc.add_page_break()
     kodefile(f, maks=90)
 
@@ -582,6 +659,8 @@ doc.add_page_break()
 sub("Lampiran 2. Daftar Fungsi per Berkas")
 tabel(["Berkas", "Jumlah fungsi/method", "Rincian"], [
     ["menus.py", "27 fungsi", "minta_input, minta, minta_menu, banner_login, header_menu, hash_password, login, cetak tabel, lihat_daftar_kamar, cek_ketersediaan, tambah/ubah/hapus kamar, ubah_status_kamar, tambah_akun_staf, lihat_akun_staf, buat_reservasi, check_in, check_out, batalkan_reservasi, lihat_riwayat, cari_reservasi_tamu, cari_kamar_menu, menu_kelola_staf, pilih_aksi, jalan_menu"],
+    ["layanan.py", "16 fungsi", "login, status_kamar_live, ringkasan_okupansi, tambah/ubah/hapus kamar, hitung_biaya, buat_reservasi, check_in, check_out, batalkan_reservasi, invoice_data, pendapatan_per_tipe, pendapatan_per_bulan, total_pendapatan, kamar_ke_dict, reservasi_ke_dict, bisa_hapus"],
+    ["web_app.py", "class Handler + 15 method", "halaman, aset, api_state, api_invoice, api_login, api_logout, api_kamar_tambah/ubah/hapus, api_reservasi_buat/checkin/checkout/batal, jalankan"],
     ["validasi.py", "10 fungsi + 1 kelas pengecualian", "wajib_isi, teks_angka_bulat, pilihan_menu, nomor_kamar, tipe_kamar, kapasitas, tanggal, rentang_tanggal, no_hp, password_kuat; class BatalInput"],
     ["ui.py", "16 fungsi", "rupiah, format_tanggal_indonesia, garis, judul, tabel, pesan, pause"],
     ["laporan.py", "6 fungsi", "pendapatan_per_bulan, tampil_pendapatan, okupansi_kamar, tampil_okupansi, tampil_statistik_kamar, tampil_ringkasan"],

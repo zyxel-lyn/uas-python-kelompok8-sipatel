@@ -17,6 +17,7 @@ import tempfile
 import threading
 import unittest
 import urllib.error
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from urllib.parse import urlencode
@@ -98,11 +99,12 @@ class UjiWeb(unittest.TestCase):
         self.assertIn(sesi_web.TOKEN_CSRF, html)
         self.assertNotIn("{{CSS_VER}}", html)
 
-    def test_02_state_tanpa_sesi_berperan_publik(self):
-        isi = self.ambil("/api/state")
-        self.assertTrue(isi["ok"])
-        self.assertEqual(isi["pengguna"]["peran"], "publik")
-        self.assertEqual(len(isi["kamar"]), 8)
+    def test_02_state_tanpa_sesi_ditolak(self):
+        import urllib.error
+
+        with self.assertRaises(urllib.error.HTTPError) as konteks:
+            self.ambil("/api/state")
+        self.assertEqual(konteks.exception.code, 401)
 
     def test_03_login_salah_ditolak(self):
         kode, isi, _ = self.kirim("/api/login", {"username": "admin", "password": "salah"})
@@ -201,17 +203,16 @@ class UjiWeb(unittest.TestCase):
         self.assertEqual(isi["invoice"]["total_teks"], "Rp 1.500.000")
 
     def test_13_invoice_endpoint(self):
-        kode, isi, _ = self.kirim("/api/login", {"username": "resepsionis", "password": "resep123"})
-        cookie = isi and _
-        isi_state = self.ambil("/api/state")
+        cookie = self.login("resepsionis", "resep123")
+        isi_state = self.ambil("/api/state", cookie)
         kode_reservasi = isi_state["reservasi"][0]["kode"]
-        data = self.ambil("/api/invoice?kode=" + kode_reservasi)
+        data = self.ambil("/api/invoice?kode=" + kode_reservasi, cookie)
         self.assertTrue(data["ok"])
         self.assertIn("total_teks", data["invoice"])
 
     def test_14_hapus_kamar_aktif_ditolak(self):
         cookie = self.login("admin", "admin123")
-        isi_state = self.ambil("/api/state")
+        isi_state = self.ambil("/api/state", cookie)
         aktif = next((k for k in isi_state["kamar"] if k["status_live"] in ("checkin", "dipesan")), None)
         self.assertIsNotNone(aktif)
         kode, isi, _ = self.kirim("/api/kamar/hapus", {"nomor": aktif["nomor"]}, cookie)
@@ -230,8 +231,152 @@ class UjiWeb(unittest.TestCase):
         cookie = self.login("admin", "admin123")
         kode, isi, _ = self.kirim("/api/logout", {}, cookie)
         self.assertEqual(kode, 200)
-        isi_state = self.ambil("/api/state", cookie)
-        self.assertEqual(isi_state["pengguna"]["peran"], "publik")
+        with self.assertRaises(urllib.error.HTTPError) as konteks:
+            self.ambil("/api/state", cookie)
+        self.assertEqual(konteks.exception.code, 401)
+
+
+class UjiAkunWeb(unittest.TestCase):
+    """Akun staf dan ganti sandi: bagian yang membuat aplikasi siap dipakai."""
+
+    @classmethod
+    def setUpClass(cls):
+        import shutil
+        import tempfile
+        from pathlib import Path
+        from http.server import ThreadingHTTPServer
+
+        cls.folder = Path(tempfile.mkdtemp(prefix="sipatel_akun_"))
+        cls.asli = (repository.FILE_KAMAR, repository.FILE_RESERVASI,
+                    repository.FILE_USERS, repository.DATA_DIR)
+        repository.FILE_KAMAR = cls.folder / "kamar.json"
+        repository.FILE_RESERVASI = cls.folder / "reservasi.json"
+        repository.FILE_USERS = cls.folder / "users.json"
+        repository.DATA_DIR = cls.folder
+        sesi_web.FILE_SESI = cls.folder / "sesi_web.json"
+
+        web_app.repo = repository.Repository()
+        web_app.repo.muat()
+
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), web_app.Handler)
+        cls.port = cls.server.server_address[1]
+        import threading
+
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.base = "http://127.0.0.1:" + str(cls.port)
+
+    @classmethod
+    def tearDownClass(cls):
+        import shutil
+
+        cls.server.shutdown()
+        cls.server.server_close()
+        (repository.FILE_KAMAR, repository.FILE_RESERVASI,
+         repository.FILE_USERS, repository.DATA_DIR) = cls.asli
+        shutil.rmtree(cls.folder, ignore_errors=True)
+
+    def ambil(self, jalur, cookie=""):
+        permintaan = urllib.request.Request(self.base + jalur)
+        if cookie:
+            permintaan.add_header("Cookie", cookie)
+        with urllib.request.urlopen(permintaan, timeout=5) as jawaban:
+            return json.loads(jawaban.read().decode("utf-8"))
+
+    def kirim(self, jalur, isi, cookie=""):
+        data = dict(isi)
+        data["csrf"] = sesi_web.TOKEN_CSRF
+        permintaan = urllib.request.Request(
+            self.base + jalur,
+            data=json.dumps(data).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        if cookie:
+            permintaan.add_header("Cookie", cookie)
+        try:
+            with urllib.request.urlopen(permintaan, timeout=5) as jawaban:
+                return jawaban.status, json.loads(jawaban.read().decode("utf-8")), jawaban.headers.get("Set-Cookie", "")
+        except urllib.error.HTTPError as galat:
+            return galat.code, json.loads(galat.read().decode("utf-8")), ""
+
+    def login(self, username, password):
+        kode, isi, cookie = self.kirim("/api/login", {"username": username, "password": password})
+        assert kode == 200, isi
+        return cookie.split(";")[0]
+
+    def test_a1_akun_hanya_untuk_admin(self):
+        cookie = self.login("resepsionis", "resep123")
+        kode, isi, _ = self.kirim("/api/akun/tambah", {
+            "username": "stafbaru", "nama": "Staf Baru", "peran": "resepsionis", "sandi": "rahasia1"
+        }, cookie)
+        self.assertEqual(kode, 403)
+        self.assertIn("Hanya Admin", isi["pesan"])
+
+    def test_a2_admin_menambah_akun_lalu_bisa_login(self):
+        cookie = self.login("admin", "admin123")
+        kode, isi, _ = self.kirim("/api/akun/tambah", {
+            "username": "agus", "nama": "Agus Prasetyo", "peran": "resepsionis", "sandi": "aguspagi1"
+        }, cookie)
+        self.assertEqual(kode, 200, isi)
+
+        kode, isi, cookie_baru = self.kirim("/api/login", {"username": "agus", "password": "aguspagi1"})
+        self.assertEqual(kode, 200, isi)
+        self.assertIn("sipatel_sesi=", cookie_baru)
+
+    def test_a3_username_ganda_ditolak(self):
+        cookie = self.login("admin", "admin123")
+        kode, isi, _ = self.kirim("/api/akun/tambah", {
+            "username": "agus", "nama": "Agus Lain", "peran": "resepsionis", "sandi": "aguspagi2"
+        }, cookie)
+        self.assertEqual(kode, 400)
+        self.assertIn("sudah dipakai", isi["pesan"])
+
+    def test_a4_sandi_terlalu_pendek_ditolak(self):
+        cookie = self.login("admin", "admin123")
+        kode, isi, _ = self.kirim("/api/akun/tambah", {
+            "username": "budi", "nama": "Budi", "peran": "resepsionis", "sandi": "123"
+        }, cookie)
+        self.assertEqual(kode, 400)
+        self.assertIn("minimal 6", isi["pesan"])
+
+    def test_a5_ganti_sandi_lalu_login_dengan_sandi_baru(self):
+        cookie = self.login("agus", "aguspagi1")
+        kode, isi, _ = self.kirim("/api/sandi/ganti", {
+            "sandi_lama": "aguspagi1", "sandi_baru": "aguspagi9"
+        }, cookie)
+        self.assertEqual(kode, 200, isi)
+
+        kode_lama, _, _ = self.kirim("/api/login", {"username": "agus", "password": "aguspagi1"})
+        self.assertEqual(kode_lama, 400)
+
+        kode_baru, _, _ = self.kirim("/api/login", {"username": "agus", "password": "aguspagi9"})
+        self.assertEqual(kode_baru, 200)
+
+    def test_a6_ganti_sandi_dengan_sandi_lama_salah_ditolak(self):
+        cookie = self.login("agus", "aguspagi9")
+        kode, isi, _ = self.kirim("/api/sandi/ganti", {
+            "sandi_lama": "salah", "sandi_baru": "aguspagi8"
+        }, cookie)
+        self.assertEqual(kode, 400)
+        self.assertIn("Sandi lama", isi["pesan"])
+
+    def test_a7_endpoint_data_wajib_sesi(self):
+        for jalur in ("/api/invoice?kode=RSV-0001", "/api/akun"):
+            with self.assertRaises(urllib.error.HTTPError) as konteks:
+                self.ambil(jalur)
+            self.assertEqual(konteks.exception.code, 401)
+
+    def test_a8_daftar_akun_hanya_untuk_admin(self):
+        cookie = self.login("resepsionis", "resep123")
+        with self.assertRaises(urllib.error.HTTPError) as konteks:
+            self.ambil("/api/akun", cookie)
+        self.assertEqual(konteks.exception.code, 403)
+
+        cookie_admin = self.login("admin", "admin123")
+        isi = self.ambil("/api/akun", cookie_admin)
+        self.assertTrue(isi["ok"])
+        nama = [a["username"] for a in isi["akun"]]
+        self.assertIn("agus", nama)
 
 
 class UjiLayanan(unittest.TestCase):

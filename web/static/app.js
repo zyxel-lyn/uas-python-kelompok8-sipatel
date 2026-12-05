@@ -22,6 +22,7 @@
     laporanBulan: [],
     totalPendapatan: "Rp 0",
     ringkasan: { kamar: 0, reservasi: 0, staf: 0 },
+    akun: [],
     layar: "papan-kamar",
     filterKamar: "semua",
     filterReservasi: "semua",
@@ -55,6 +56,10 @@
     if (peran === "admin") return "Admin";
     if (peran === "resepsionis") return "Resepsionis";
     return "Belum masuk";
+  }
+
+  function sudahMasuk() {
+    return state.pengguna.peran === "admin" || state.pengguna.peran === "resepsionis";
   }
 
   function isoHariIni(geserHari) {
@@ -120,7 +125,14 @@
     state.memuat = !pertahankanFeedback;
     if (!pertahankanFeedback) render();
     try {
-      const data = await ambil("/api/state");
+      const respons = await fetch("/api/state", { headers: { "Accept": "application/json" } });
+      if (respons.status === 401) {
+        state.memuat = false;
+        tampilkanAplikasi(false);
+        beriPesan("Sesi berakhir. Silakan masuk kembali.", "peringatan");
+        return;
+      }
+      const data = await respons.json();
       if (!data.ok) throw new Error(data.pesan || "Data gagal dimuat.");
       state.pengguna = data.pengguna;
       state.kamar = data.kamar;
@@ -290,9 +302,6 @@
     el("topbar-role-info").textContent = masuk
       ? "Staf aktif: " + nama + " (" + labelPeran(peran) + ")"
       : "Belum ada staf yang masuk";
-    const tombolSwitch = el("btn-switch-role");
-    tombolSwitch.hidden = !masuk;
-    tombolSwitch.textContent = peran === "admin" ? "Beralih ke Resepsionis" : "Beralih ke Admin";
   }
 
   function inisial(nama) {
@@ -1323,13 +1332,13 @@
   // ------------------------------------------------------------------
   // Layar: Akun Staf (Admin)
   // ------------------------------------------------------------------
-  function renderAkunStaf(akar) {
+  async function renderAkunStaf(akar) {
     if (state.pengguna.peran !== "admin") {
       akar.innerHTML =
         '<div class="screen-header"><h1 class="page-title">Akun Staf</h1></div>' +
         '<div class="empty-state">' +
           '<h2 class="panel-title">Hanya untuk Admin</h2>' +
-          "<p>Halaman ini hanya menampilkan akun. Untuk menambah staf baru, gunakan menu 11 di aplikasi terminal, karena di situlah password dibuat dan di-hash.</p>" +
+          "<p>Daftar akun staf hanya dapat dibuka oleh Admin hotel.</p>" +
         "</div>";
       return;
     }
@@ -1337,26 +1346,99 @@
     akar.innerHTML =
       '<div class="screen-header"><div>' +
         '<h1 class="page-title">Akun Staf</h1>' +
-        '<p class="screen-subtitle">Daftar akun yang bisa masuk, baik lewat terminal maupun peramban.</p>' +
+        '<p class="screen-subtitle">Akun di sini berlaku untuk aplikasi web dan terminal sekaligus.</p>' +
       "</div></div>" +
-      '<section class="panel" aria-label="Daftar akun staf">' +
-        '<h2 class="panel-title" style="margin-bottom:8px;">Akun terdaftar</h2>' +
-        '<p class="inline-note" style="margin:0 0 12px 0;">Penambahan akun dilakukan lewat terminal: python main.py, menu 11. Peramban sengaja tidak bisa membuat akun.</p>' +
-        '<div id="daftar-staf"><p class="small-label">Memuat daftar akun</p></div>' +
-      "</section>";
+      '<div class="split-layout">' +
+        '<section class="panel" aria-label="Daftar akun staf">' +
+          '<h2 class="panel-title" style="margin-bottom:16px;">Akun terdaftar</h2>' +
+          '<div id="daftar-staf"><p class="small-label">Memuat daftar akun</p></div>' +
+        "</section>" +
+        '<aside class="panel sticky-panel" aria-label="Formulir tambah staf">' +
+          '<h2 class="panel-title" style="margin-bottom:16px;">Tambah staf</h2>' +
+          '<form id="form-staf" novalidate style="display:flex;flex-direction:column;gap:14px;">' +
+            '<div class="field"><label for="a-nama">Nama lengkap</label>' +
+              '<input id="a-nama" type="text" class="input" placeholder="Nama staf" aria-describedby="galat-staf"></div>' +
+            '<div class="field"><label for="a-username">Nama pengguna</label>' +
+              '<input id="a-username" type="text" class="input" placeholder="Huruf dan angka saja" autocomplete="off"></div>' +
+            '<div class="field"><label for="a-peran">Peran</label>' +
+              '<select id="a-peran" class="select"><option value="resepsionis">Resepsionis</option><option value="admin">Admin</option></select></div>' +
+            '<div class="field"><label for="a-sandi">Kata sandi awal (minimal 6 karakter)</label>' +
+              '<input id="a-sandi" type="password" class="input" autocomplete="new-password"></div>' +
+            '<p id="galat-staf" class="form-error" role="alert"></p>' +
+            '<div class="form-footer" style="margin-top:0;">' +
+              '<button type="submit" class="btn btn-primary" style="flex:1 1 auto;">Buat akun staf</button>' +
+            "</div>" +
+          "</form>" +
+          '<p class="inline-note" style="margin-top:12px;">Sampaikan kata sandi awal kepada staf yang bersangkutan. Mereka dapat menggantinya sendiri lewat tombol Ganti kata sandi.</p>' +
+        "</aside>" +
+      "</div>";
 
-    ambil("/api/state").then((data) => {
-      const wadah = el("daftar-staf");
-      if (!wadah) return;
-      const jumlah = data.ringkasan ? data.ringkasan.staf : 0;
+    const jawab = await ambil("/api/akun");
+    const wadah = el("daftar-staf");
+    if (!wadah) return;
+
+    if (!jawab.ok) {
+      wadah.innerHTML = '<div class="empty-state"><p>' + esc(jawab.pesan || "Daftar akun gagal dimuat.") + "</p></div>";
+      return;
+    }
+
+    if (!jawab.akun.length) {
       wadah.innerHTML =
-        '<div class="staff-row">' +
-          '<div class="staff-row-info">' +
-            '<span class="staff-row-name">Jumlah akun aktif</span>' +
-            '<span class="staff-row-meta">Terbaca dari berkas data/users.json</span>' +
-          "</div>" +
-          '<strong class="tabular">' + esc(jumlah) + " akun</strong>" +
+        '<div class="empty-state">' +
+          '<h3 class="panel-title">Belum ada akun staf</h3>' +
+          "<p>Tambahkan akun pertama melalui formulir di samping. Beri peran Resepsionis untuk staf meja depan.</p>" +
         "</div>";
+    } else {
+      let baris = "";
+      jawab.akun.forEach((a) => {
+        const saya = a.username === state.pengguna.username;
+        baris +=
+          '<div class="staff-row">' +
+            '<span class="avatar" aria-hidden="true">' + esc(a.inisial) + "</span>" +
+            '<div class="staff-row-info">' +
+              '<span class="staff-row-name">' + esc(a.nama) + (saya ? " (anda)" : "") + "</span>" +
+              '<span class="staff-row-meta">' + esc(a.username) + " &middot; " + esc(a.peran_label) + "</span>" +
+            "</div>" +
+            '<span class="badge badge-' + (a.peran === "admin" ? "dipesan" : "tersedia") + '">' + esc(a.peran_label) + "</span>" +
+          "</div>";
+      });
+      wadah.innerHTML = baris;
+    }
+
+    el("form-staf").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const galat = el("galat-staf");
+      galat.textContent = "";
+
+      const nama = el("a-nama").value.trim();
+      const username = el("a-username").value.trim().toLowerCase();
+      const sandi = el("a-sandi").value;
+
+      if (nama === "") {
+        galat.textContent = "Nama staf wajib diisi.";
+        el("a-nama").focus();
+        return;
+      }
+      if (!/^[a-z0-9]+$/.test(username)) {
+        galat.textContent = "Nama pengguna hanya boleh huruf kecil dan angka, tanpa spasi.";
+        el("a-username").focus();
+        return;
+      }
+      if (sandi.length < 6) {
+        galat.textContent = "Kata sandi awal minimal 6 karakter.";
+        el("a-sandi").focus();
+        return;
+      }
+
+      const hasil = await kirim("/api/akun/tambah", {
+        nama: nama, username: username, peran: el("a-peran").value, sandi: sandi
+      });
+      if (!hasil.ok) {
+        galat.textContent = hasil.pesan || "Akun gagal dibuat.";
+        return;
+      }
+      beriPesan(hasil.pesan, "utama");
+      render();
     });
   }
 
@@ -1364,27 +1446,56 @@
   // Masuk, keluar, beralih peran
   // ------------------------------------------------------------------
   async function masuk(username, password) {
-    const jawab = await kirim("/api/login", { username: username, password: password });
+    const tombol = el("login-form").querySelector('button[type="submit"]');
+    tombol.disabled = true;
+    tombol.textContent = "Memeriksa akun";
+
+    let jawab;
+    try {
+      jawab = await kirim("/api/login", { username: username, password: password });
+    } catch (error) {
+      jawab = { ok: false, pesan: "Server tidak dapat dihubungi. Coba lagi sebentar lagi." };
+    }
+
+    tombol.disabled = false;
+    tombol.textContent = "Masuk";
+
     if (!jawab.ok) {
       const galat = el("login-error");
       galat.textContent = jawab.pesan || "Nama pengguna atau kata sandi tidak sesuai.";
       galat.hidden = false;
       el("login-username").setAttribute("aria-invalid", "true");
       el("login-password").setAttribute("aria-invalid", "true");
+      el("login-password").select();
       el("login-password").focus();
       return;
     }
+
+    el("login-error").hidden = true;
+    el("login-username").removeAttribute("aria-invalid");
+    el("login-password").removeAttribute("aria-invalid");
+    el("login-password").value = "";
     tampilkanAplikasi(true);
     await muatState();
     beriPesan(jawab.pesan, "utama");
   }
 
   async function keluar() {
-    await kirim("/api/logout", {});
+    try {
+      await kirim("/api/logout", {});
+    } catch (error) {
+      // Tidak masalah bila server tidak menjawab, sesi tetap dibuang di sisi peramban.
+    }
     tampilkanAplikasi(false);
+    state.pengguna = { username: "publik", peran: "publik" };
+    state.kamar = [];
+    state.reservasi = [];
+    state.akun = [];
     state.cariReservasi = "";
     state.filterReservasi = "semua";
+    state.filterKamar = "semua";
     state.feedback = null;
+    state.galat = "";
     el("login-username").value = "";
     el("login-password").value = "";
     el("login-error").hidden = true;
@@ -1402,18 +1513,6 @@
   // ------------------------------------------------------------------
   // Pemasangan peristiwa
   // ------------------------------------------------------------------
-  document.querySelectorAll("[data-demo-akun]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const jenis = btn.getAttribute("data-demo-akun");
-      el("login-username").value = jenis === "admin" ? "admin" : "resepsionis";
-      el("login-password").value = jenis === "admin" ? "admin123" : "resep123";
-      el("login-error").hidden = true;
-      el("login-username").removeAttribute("aria-invalid");
-      el("login-password").removeAttribute("aria-invalid");
-      el("login-password").focus();
-    });
-  });
-
   el("login-form").addEventListener("submit", (event) => {
     event.preventDefault();
     masuk(el("login-username").value.trim(), el("login-password").value);
@@ -1421,22 +1520,63 @@
 
   el("btn-logout").addEventListener("click", keluar);
 
-  el("btn-switch-role").addEventListener("click", () => {
-    bukaKonfirmasi({
-      judul: "Beralih peran?",
-      pesan: "Peran lain memakai akun staf yang berbeda, jadi sesi sekarang akan ditutup dan Anda kembali ke halaman masuk.",
-      label: "Beralih peran",
-      utama: true,
-      onConfirm: async () => {
-        const target = state.pengguna.peran === "admin" ? "resepsionis" : "admin";
-        await kirim("/api/logout", {});
-        tampilkanAplikasi(false);
-        el("login-username").value = target === "admin" ? "admin" : "resepsionis";
-        el("login-password").value = target === "admin" ? "admin123" : "resep123";
-        el("login-username").focus();
-        beriPesan("Isi otomatis akun " + labelPeran(target) + ". Tekan Masuk untuk melanjutkan.", "utama");
-      }
+  // Ganti kata sandi sendiri. Sandi lama tetap wajib diisi di server,
+  // supaya perangkat yang ditinggal terbuka tidak bisa dipakai menukar sandi.
+  function bukaDialogSandi() {
+    state.fokusTerakhir = document.activeElement;
+    el("sandi-galat").textContent = "";
+    el("sandi-lama").value = "";
+    el("sandi-baru").value = "";
+    el("sandi-ulang").value = "";
+    el("sandi-overlay").hidden = false;
+    el("sandi-lama").focus();
+  }
+
+  function tutupDialogSandi() {
+    if (el("sandi-overlay").hidden) return;
+    el("sandi-overlay").hidden = true;
+    if (state.fokusTerakhir && state.fokusTerakhir.isConnected) state.fokusTerakhir.focus();
+    state.fokusTerakhir = null;
+  }
+
+  el("btn-ganti-sandi").addEventListener("click", bukaDialogSandi);
+  el("btn-close-sandi").addEventListener("click", tutupDialogSandi);
+  el("btn-sandi-batal").addEventListener("click", tutupDialogSandi);
+  el("sandi-overlay").addEventListener("click", (event) => {
+    if (event.target === el("sandi-overlay")) tutupDialogSandi();
+  });
+
+  el("form-sandi").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const galat = el("sandi-galat");
+    galat.textContent = "";
+
+    if (!el("sandi-lama").value) {
+      galat.textContent = "Sandi sekarang wajib diisi.";
+      el("sandi-lama").focus();
+      return;
+    }
+    if (el("sandi-baru").value.length < 6) {
+      galat.textContent = "Sandi baru minimal 6 karakter.";
+      el("sandi-baru").focus();
+      return;
+    }
+    if (el("sandi-baru").value !== el("sandi-ulang").value) {
+      galat.textContent = "Ulangi sandi baru dengan isian yang sama.";
+      el("sandi-ulang").focus();
+      return;
+    }
+
+    const jawab = await kirim("/api/sandi/ganti", {
+      sandi_lama: el("sandi-lama").value,
+      sandi_baru: el("sandi-baru").value
     });
+    if (!jawab.ok) {
+      galat.textContent = jawab.pesan || "Sandi gagal diganti.";
+      return;
+    }
+    tutupDialogSandi();
+    beriPesan(jawab.pesan, "utama");
   });
 
   el("btn-open-sidebar").addEventListener("click", bukaLaci);
@@ -1460,6 +1600,11 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    if (!el("sandi-overlay").hidden) {
+      event.preventDefault();
+      tutupDialogSandi();
+      return;
+    }
     if (!el("confirm-overlay").hidden) {
       event.preventDefault();
       tutupKonfirmasi();
@@ -1472,19 +1617,27 @@
     }
   });
 
-  // Muat awal: tampilkan aplikasi bila sesi masih berlaku.
+  // Muat awal. Tanpa sesi, server menjawab 401 sehingga halaman masuk tampil.
+  // Sesi yang masih berlaku langsung membuka aplikasi tanpa perlu mengisi formulir.
   (async function mulai() {
     try {
-      const data = await ambil("/api/state");
+      const respons = await fetch("/api/state", { headers: { "Accept": "application/json" } });
+      if (respons.status === 401) {
+        tampilkanAplikasi(false);
+        el("login-username").focus();
+        return;
+      }
+      const data = await respons.json();
       if (data.ok && data.pengguna && (data.pengguna.peran === "admin" || data.pengguna.peran === "resepsionis")) {
         tampilkanAplikasi(true);
         await muatState();
         return;
       }
+      tampilkanAplikasi(false);
     } catch (error) {
-      // Biarkan halaman masuk tampil, galat akan muncul setelah staf masuk.
+      tampilkanAplikasi(false);
+      beriPesan("Server tidak dapat dihubungi. Pastikan python web_app.py masih berjalan.", "bahaya");
     }
-    tampilkanAplikasi(false);
     el("login-username").focus();
   })();
 })();

@@ -387,3 +387,69 @@ def reservasi_ke_dict(repo, reservasi: Reservasi) -> dict:
 def bisa_hapus(repo, nomor: str) -> bool:
     """True bila kamar tidak sedang terikat reservasi aktif."""
     return len(repo.reservasi_aktif_untuk_kamar(nomor)) == 0
+
+
+# ----------------------------------------------------------------------
+# Akun staf
+# ----------------------------------------------------------------------
+def buat_akun(repo, username: str, nama: str, peran: str, sandi: str):
+    """
+    Buat akun staf baru. Hanya Admin yang memanggil fungsi ini, pemeriksaan
+    peran dilakukan lapisan pemanggil.
+    """
+    bersih = (username or "").strip().lower()
+    if not bersih:
+        raise ValueError("Username tidak boleh kosong.")
+    if not bersih.isalnum():
+        raise ValueError("Username hanya boleh huruf dan angka, tanpa spasi.")
+    if repo.cari_user(bersih) is not None:
+        raise ValueError(f"Username '{bersih}' sudah dipakai.")
+    if not (nama or "").strip():
+        raise ValueError("Nama staf tidak boleh kosong.")
+    if peran not in ("admin", "resepsionis"):
+        raise ValueError("Peran harus admin atau resepsionis.")
+    if len(sandi or "") < 6:
+        raise ValueError("Sandi minimal 6 karakter.")
+    if (sandi or "").isdigit():
+        raise ValueError("Sandi tidak boleh hanya berisi angka.")
+
+    from models import User
+
+    akun = User(bersih, hash_password(sandi), nama.strip(), peran)
+    repo.tambah_user(akun)
+    return akun
+
+
+def ganti_sandi(repo, username: str, sandi_lama: str, sandi_baru: str) -> None:
+    """
+    Ganti sandi sendiri. Sandi lama wajib benar walau pemanggil sudah login,
+    supaya orang yang meninggalkan perangkat terbuka tidak bisa menukar sandi.
+    """
+    user = repo.cari_user(username)
+    if user is None:
+        raise ValueError("Akun tidak ditemukan.")
+    if user.password_hash != hash_password(sandi_lama or ""):
+        raise ValueError("Sandi lama tidak sesuai.")
+    if len(sandi_baru or "") < 6:
+        raise ValueError("Sandi baru minimal 6 karakter.")
+    if (sandi_baru or "").isdigit():
+        raise ValueError("Sandi baru tidak boleh hanya berisi angka.")
+    if sandi_baru == sandi_lama:
+        raise ValueError("Sandi baru harus berbeda dari sandi lama.")
+
+    user.password_hash = hash_password(sandi_baru)
+    repo.simpan_users()
+
+
+def daftar_akun(repo) -> list[dict]:
+    """Daftar akun staf untuk ditampilkan di halaman Akun Staf."""
+    return [
+        {
+            "username": u.username,
+            "nama": u.nama,
+            "peran": u.role,
+            "peran_label": u.nama_role(),
+            "inisial": "".join(bagian[0].upper() for bagian in u.nama.split()[:2]),
+        }
+        for u in repo.users
+    ]

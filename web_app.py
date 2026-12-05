@@ -126,6 +126,10 @@ class Handler(BaseHTTPRequestHandler):
         # untuk mengisi data sebelum web dibuka.
         return {"username": "publik", "peran": "publik"}
 
+    def sudah_masuk(self) -> bool:
+        """True bila permintaan membawa sesi staf yang sah."""
+        return self.pengguna_sekarang().get("peran") in ("admin", "resepsionis")
+
     # ------------------------------------------------------------------
     # Perutean
     # ------------------------------------------------------------------
@@ -141,6 +145,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.aset("app.js", "text/javascript; charset=utf-8")
         if jalur == "/api/state":
             return self.api_state()
+        if jalur == "/api/akun":
+            return self.api_akun_daftar()
         if jalur == "/api/invoice":
             kode = parse_qs(pars.query).get("kode", [""])[0]
             return self.api_invoice(kode)
@@ -178,6 +184,8 @@ class Handler(BaseHTTPRequestHandler):
             "/api/reservasi/checkin": self.api_reservasi_checkin,
             "/api/reservasi/checkout": self.api_reservasi_checkout,
             "/api/reservasi/batal": self.api_reservasi_batal,
+            "/api/akun/tambah": self.api_akun_tambah,
+            "/api/sandi/ganti": self.api_sandi_ganti,
         }
 
         penangan = rute.get(jalur)
@@ -224,8 +232,14 @@ class Handler(BaseHTTPRequestHandler):
         repo.muat()
 
     def api_state(self):
+        """
+        Data operasional hanya untuk staf yang sudah masuk.
+        Tanpa sesi, permintaan ditolak dengan kode 401, bukan diberi data kosong.
+        """
         self.muat_ulang()
         pengguna = dict(self.pengguna_sekarang())
+        if pengguna.get("peran") not in ("admin", "resepsionis"):
+            return self.kirim_galat("Masuk terlebih dahulu sebagai staf.", HTTPStatus.UNAUTHORIZED)
         # Lengkapi nama dan peran dari data users.json supaya antarmuka bisa
         # menampilkan identitas staf tanpa permintaan tambahan.
         if pengguna.get("peran") in ("admin", "resepsionis"):
@@ -233,9 +247,6 @@ class Handler(BaseHTTPRequestHandler):
             if akun is not None:
                 pengguna["nama"] = akun.nama
                 pengguna["role"] = akun.role
-        else:
-            pengguna["nama"] = "Belum masuk"
-            pengguna["role"] = "publik"
         self.kirim_json({
             "ok": True,
             "pengguna": pengguna,
@@ -250,6 +261,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def api_invoice(self, kode: str):
         self.muat_ulang()
+        if not self.sudah_masuk():
+            return self.kirim_galat("Masuk terlebih dahulu sebagai staf.", HTTPStatus.UNAUTHORIZED)
         reservasi = repo.cari_reservasi(kode)
         if reservasi is None:
             return self.kirim_galat(f"Reservasi {kode} tidak ditemukan.", HTTPStatus.NOT_FOUND)
@@ -384,6 +397,45 @@ class Handler(BaseHTTPRequestHandler):
             repo, str(data.get("kode", "")).strip().upper(), pengguna["username"]
         )
         self.kirim_json({"ok": True, "pesan": f"Reservasi {reservasi.kode} dibatalkan."})
+
+
+    # ------------------------------------------------------------------
+    # Akun staf
+    # ------------------------------------------------------------------
+    def api_akun_daftar(self):
+        self.muat_ulang()
+        if not self.sudah_masuk():
+            return self.kirim_galat("Masuk terlebih dahulu sebagai staf.", HTTPStatus.UNAUTHORIZED)
+        if self.pengguna_sekarang()["peran"] != "admin":
+            return self.kirim_galat("Hanya Admin yang dapat melihat daftar akun.", HTTPStatus.FORBIDDEN)
+        self.kirim_json({"ok": True, "akun": layanan.daftar_akun(repo)})
+
+    def api_akun_tambah(self, data):
+        self.muat_ulang()
+        if self.pengguna_sekarang()["peran"] != "admin":
+            return self.kirim_galat("Hanya Admin yang dapat menambah staf.", HTTPStatus.FORBIDDEN)
+        akun = layanan.buat_akun(
+            repo,
+            data.get("username", ""),
+            data.get("nama", ""),
+            data.get("peran", ""),
+            data.get("sandi", ""),
+        )
+        self.kirim_json({
+            "ok": True,
+            "pesan": f"Akun {akun.username} ({akun.nama_role()}) berhasil dibuat.",
+        })
+
+    def api_sandi_ganti(self, data):
+        self.muat_ulang()
+        pengguna = self.pengguna_sekarang()
+        if pengguna["peran"] not in ("admin", "resepsionis"):
+            return self.kirim_galat("Masuk terlebih dahulu.", HTTPStatus.UNAUTHORIZED)
+        layanan.ganti_sandi(
+            repo, pengguna["username"],
+            data.get("sandi_lama", ""), data.get("sandi_baru", ""),
+        )
+        self.kirim_json({"ok": True, "pesan": "Sandi berhasil diganti."})
 
 
 def jalankan() -> None:
