@@ -11,6 +11,7 @@ Penerapan Modul 10 (set): mengumpulkan kamar unik yang pernah terpakai,
 
 from collections import Counter
 
+import layanan
 import ui
 
 
@@ -111,16 +112,11 @@ def tampil_statistik_kamar(repo) -> None:
 
     hitung_tipe = Counter(k.tipe for k in repo.kamar)
 
-    pendapatan_tipe: dict[str, int] = {}
-    for reservasi in repo.reservasi:
-        if reservasi.status != "selesai":
-            continue
-        kamar = repo.cari_kamar(reservasi.nomor_kamar)
-        if kamar is None:
-            continue
-        pendapatan_tipe[kamar.tipe] = (
-            pendapatan_tipe.get(kamar.tipe, 0) + reservasi.total_biaya
-        )
+    # Angka diambil dari layanan.pendapatan_per_tipe supaya laporan web dan
+    # laporan terminal tidak mungkin berbeda.
+    pendapatan_tipe = {
+        baris["tipe"]: baris["pendapatan"] for baris in layanan.pendapatan_per_tipe(repo)
+    }
 
     kolom = [("Tipe", 12), ("Jumlah Kamar", 13), ("Terjual (malam)", 16), ("Pendapatan", 20)]
     ui.tabel_header(kolom)

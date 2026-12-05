@@ -1,7 +1,8 @@
-# SIPATEL - Sistem Manajemen Hotel (CLI Python)
+# SIPATEL - Sistem Manajemen Hotel (CLI + Web Python)
 
 Project Ujian Akhir Semester **Praktikum Pemrograman 2**, Kelompok 8.
-Aplikasi Command Line Interface (CLI) berbasis Python tanpa library eksternal.
+Dua antarmuka untuk satu sistem: **aplikasi terminal (CLI)** dan **aplikasi web**.
+Keduanya memakai berkas data dan aturan bisnis yang sama, tanpa library eksternal.
 
 ## Anggota Kelompok
 
@@ -20,11 +21,13 @@ Tidak ada `pip install`, semua memakai modul bawaan Python.
 ```bash
 git clone https://github.com/zyxel-lyn/uas-python-kelompok8-sipatel.git
 cd uas-python-kelompok8-sipatel
-python main.py
+
+python main.py       # antarmuka terminal
+python web_app.py    # antarmuka web, lalu buka http://127.0.0.1:8000
 ```
 
 Saat pertama dijalankan, program otomatis membuat folder `data/` berisi data
-contoh (8 kamar dan 2 akun staf).
+contoh (8 kamar dan 2 akun staf). Kedua antarmuka membaca folder yang sama.
 
 ## Akun Demo
 
@@ -34,10 +37,13 @@ contoh (8 kamar dan 2 akun staf).
 | resepsionis | resep123 | Resepsionis |
 
 Password disimpan sebagai hash SHA-256 pada `data/users.json`, bukan teks biasa.
-Untuk mengganti akun, masuk sebagai Admin lalu buka menu `11. Kelola akun staf`,
-atau hapus isi folder `data/` agar program membuat ulang data contoh.
+Untuk mengganti akun, masuk sebagai Admin lalu buka menu `11. Kelola akun staf`
+di terminal, atau hapus isi folder `data/` agar program membuat ulang data contoh.
+
 
 ## Fitur
+
+Kedua antarmuka menyediakan fitur yang sama, hanya berbeda cara menyajikannya.
 
 ### Admin
 1. Lihat semua kamar
@@ -47,10 +53,10 @@ atau hapus isi folder `data/` agar program membuat ulang data contoh.
 5. Ubah status kamar menjadi maintenance atau sebaliknya
 6. Cek ketersediaan kamar pada rentang tanggal tertentu
 7. Riwayat semua reservasi
-8. Rekap pendapatan per bulan
+8. Rekap pendapatan per bulan dan per tipe kamar
 9. Okupansi hotel
 10. Statistik per tipe kamar
-11. Kelola akun staf (lihat dan tambah)
+11. Kelola akun staf (lihat dan tambah, khusus terminal)
 
 ### Resepsionis
 1. Cek ketersediaan kamar
@@ -62,6 +68,20 @@ atau hapus isi folder `data/` agar program membuat ulang data contoh.
 7. Cari reservasi berdasarkan nama atau kode
 8. Cari kamar berdasarkan tipe dan harga maksimum
 9. Lihat daftar kamar
+
+### Antarmuka web
+Antarmuka web menyajikan fitur di atas sebagai aplikasi satu halaman:
+papan kamar berisi status per unit, antrean reservasi, formulir reservasi
+dengan ringkasan biaya langsung, invoice yang bisa dicetak, serta halaman
+kelola kamar dan laporan untuk Admin.
+
+Hal yang sengaja berbeda antara kedua antarmuka:
+
+| Hal | Terminal | Web |
+|---|---|---|
+| Login | 3 kali gagal menutup sesi | Sesi cookie, ditutup saat server berhenti |
+| Tambah akun staf | Tersedia (menu 11) | Tidak tersedia, hanya melihat jumlah akun |
+| Akses | Satu pengguna di satu komputer | Butuh server dijalankan lokal, sesi per peramban |
 
 ## Aturan Bisnis yang Diterapkan
 
@@ -79,19 +99,31 @@ atau hapus isi folder `data/` agar program membuat ulang data contoh.
 ## Struktur Berkas
 
 ```
-main.py             Entry point, loop login, penanganan error teratas
-config.py           Path data, format tanggal, batas login, daftar tipe kamar
-models.py           Class User, Kamar, Reservasi (penyimpanan & aturan bisnis)
+main.py             Entry point terminal, loop login, penanganan error teratas
+web_app.py          Server web (http.server), JSON API, sesi cookie
+layanan.py          Aturan bisnis bersama: login, biaya, status kamar, laporan
+sesi_web.py         Token sesi web dan token CSRF
+config.py           Path data, format tanggal, batas login, port web
+models.py           Class User, Kamar, Reservasi (data & aturan bisnis)
 repository.py       Baca/tulis JSON, pencarian, filter, generator kode reservasi
-validasi.py         Validasi input terminal, semua pelemparan ValueError
-ui.py               Tabel, format rupiah, garis, dan pesan layar
-laporan.py          Rekap pendapatan, okupansi, statistik per tipe
-menus.py            Menu Admin dan Resepsionis, alur tiap fitur
-test_sistem.py      28 unit test untuk model, validasi, repository, laporan
+validasi.py         Validasi input terminal
+ui.py               Tabel, format rupiah, garis, dan pesan layar terminal
+laporan.py          Tampilan rekap pendapatan, okupansi, statistik (terminal)
+menus.py            Menu Admin dan Resepsionis (terminal)
+web/static/         index.html, style.css, app.js untuk antarmuka web
+test_sistem.py      28 unit test model, validasi, repository, laporan
 test_alur_terminal.py  25 skenario terminal end-to-end
+test_web.py         20 pengujian API web dan layanan bersama
 data/               kamar.json, reservasi.json, users.json (dibuat otomatis)
 _dokumen_bantuan/   Laporan PDF/Word, panduan demo, rekaman terminal, gambar
 ```
+
+Perhatikan `layanan.py`. Semua aturan yang menentukan benar atau salah
+(bentrok tanggal, hitung biaya, status kamar, aturan hapus) ada di satu berkas
+itu, lalu dipanggil oleh `menus.py` (terminal) dan `web_app.py` (web).
+Dengan begitu tidak mungkin terminal dan web memberi jawaban berbeda
+untuk data yang sama.
+
 
 ## Modul Praktikum yang Diterapkan
 
@@ -112,10 +144,17 @@ _dokumen_bantuan/   Laporan PDF/Word, panduan demo, rekaman terminal, gambar
 ```bash
 python test_sistem.py          # 28 unit test
 python test_alur_terminal.py   # 25 skenario terminal
+python test_web.py             # 20 pengujian API web dan layanan bersama
 ```
 
-Pengujian terminal memakai folder data sementara (`HOTEL_DATA_DIR`), jadi data
-asli di `data/` tidak pernah tertimpa.
+Pengujian terminal dan web memakai folder data sementara, jadi data asli di
+`data/` tidak pernah tertimpa. Pengujian web menjalankan server di port acak,
+sehingga tidak bentrok dengan server yang sedang dipakai untuk demo.
+
+Bukti bahwa kedua antarmuka memakai data yang sama: buat reservasi di terminal,
+lalu muat halaman web, reservasi itu langsung tampil. Sebaliknya, ubah harga
+kamar di halaman web, lalu jalankan menu 1 di terminal, harga baru sudah terbaca.
+
 
 Dokumentasi visual (gambar terminal untuk laporan) dibuat dengan:
 

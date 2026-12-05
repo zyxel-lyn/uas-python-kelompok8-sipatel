@@ -15,6 +15,7 @@ lewat repository, semua cetakan lewat ui, semua validasi lewat validasi.
 from datetime import date
 
 import laporan
+import layanan
 import ui
 import validasi
 from config import MAKS_LOGIN_GAGAL
@@ -113,15 +114,13 @@ def login(repo: Repository) -> User | None:
             print("  Login dibatalkan.")
             return None
 
-        user = repo.cari_user(username)
-        if user is None:
+        try:
+            # Aturan login dipakai bersama dengan aplikasi web (layanan.py),
+            # supaya pesan dan perilakunya tidak pernah berbeda.
+            user = layanan.login(repo, username, password.strip())
+        except ValueError as pesan:
             gagal += 1
-            ui.gagal("Username tidak ditemukan.")
-            continue
-
-        if user.password_hash != hash_password(password.strip()):
-            gagal += 1
-            ui.gagal("Password salah.")
+            ui.gagal(str(pesan))
             continue
 
         ui.sukses(f"Selamat datang, {user.nama} ({user.nama_role()}).")
@@ -559,9 +558,11 @@ def check_out(repo: Repository) -> None:
         ui.batal("Check-out dibatalkan.")
         return
 
-    reservasi.ubah_status("selesai")
-    repo.simpan_reservasi_ubah()
+    # Perubahan status yang sama dipakai aplikasi web lewat layanan.check_out,
+    # sehingga urutan penyimpanan tidak berbeda di kedua antarmuka.
+    info_invoice = layanan.check_out(repo, reservasi.kode)
     ui.sukses(f"Check-out {kode} selesai. Kamar {reservasi.nomor_kamar} kembali tersedia.")
+    ui.info(f"Total tagihan tercatat: {info_invoice['total_teks']}")
 
 
 def batalkan_reservasi(repo: Repository, user: User) -> None:

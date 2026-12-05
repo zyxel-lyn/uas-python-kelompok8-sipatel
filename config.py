@@ -20,6 +20,12 @@ FILE_KAMAR = DATA_DIR / "kamar.json"
 FILE_RESERVASI = DATA_DIR / "reservasi.json"
 FILE_USERS = DATA_DIR / "users.json"
 
+# Aplikasi web (antarmuka kedua) memakai kode akses yang sama dengan CLI,
+# sehingga data yang diubah di terminal langsung terlihat di peramban.
+# Nilainya bisa diganti lewat variabel lingkungan HOTEL_WEB_PORT.
+WEB_HOST = os.environ.get("HOTEL_WEB_HOST", "127.0.0.1")
+WEB_PORT = int(os.environ.get("HOTEL_WEB_PORT", "8000"))
+
 # Format tanggal seluruh sistem. Dipakai datetime.strptime di validasi.
 FORMAT_TANGGAL = "%Y-%m-%d"
 

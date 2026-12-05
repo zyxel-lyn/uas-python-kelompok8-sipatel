@@ -79,7 +79,7 @@ def main() -> int:
         "0",              # logout
         "n",              # tidak login lagi
     ], folder)
-    uji("Login gagal memberi pesan", "Password salah" in out, out, "Password salah")
+    uji("Login gagal memberi pesan", "tidak sesuai" in out, out, "pesan kredensial tidak sesuai")
     uji("Login benar masuk menu Admin", "MENU ADMIN" in out, out, "MENU ADMIN")
     uji("Tabel kamar tercetak", "101" in out and "Standard" in out, out, "101/Standard")
     uji("Menu admin memuat CRUD kamar",

@@ -2,6 +2,7 @@
 data/*.json
 data/*.tmp
 data/*.rusak
+data/sesi_web.json
 
 # Python
 __pycache__/
